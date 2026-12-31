@@ -4,6 +4,10 @@ All notable changes to this project are listed here. Versions follow [Semantic V
 
 ## [Unreleased]
 
+### Added
+- Static rule `full_sample_zscore` (medium): flags `scipy.stats.zscore(x)`, which standardises every row with the mean
+  and std of the whole sample. `axis=1`, reporting and trailing-window forms are not flagged. (#54)
+
 ## [0.7.0] - 2026-12-31
 
 ### Added
