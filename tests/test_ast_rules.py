@@ -469,3 +469,28 @@ def test_two_sided_filters_are_high(code):
 ])
 def test_causal_filters_and_trailing_window_lambdas_not_flagged(code):
     assert "two_sided_filter" not in rules(code)
+
+
+@pytest.mark.parametrize("code", [
+    "signal = s.interpolate()",
+    "signal = s.interpolate(method='linear')",
+    "signal = s.interpolate('time')",
+    "signal = s.interpolate(method='spline', order=2)",
+    "signal = s.interpolate(method=chosen_method)",
+    "signal = s.interpolate().rolling(5).mean()",
+])
+def test_interpolation_can_use_future_values(code):
+    assert "interpolation" in rules(code)
+
+
+@pytest.mark.parametrize("code", [
+    "signal = s.interpolate(method='pad')",
+    "signal = s.interpolate(method='ffill')",
+    "signal = s.interpolate('ffill')",
+    "print(s.interpolate())",
+    "logger.info(s.interpolate(method='nearest'))",
+    "signal = s.rolling(5).apply(lambda w: w.interpolate().iloc[-1])",
+    "signal = s.expanding().apply(lambda w: w.interpolate(method='time').iloc[-1])",
+])
+def test_interpolation_skips_forward_fills_reports_and_trailing_windows(code):
+    assert not rules(code) & {"interpolation", "backward_fill"}

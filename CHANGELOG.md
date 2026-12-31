@@ -4,6 +4,10 @@ All notable changes to this project are listed here. Versions follow [Semantic V
 
 ## [Unreleased]
 
+### Fixed
+- Skip `.interpolate()` warnings for explicit `pad` and `ffill` methods, reporting calls and
+  trailing-window callbacks. (#62)
+
 ## [0.7.0] - 2026-12-31
 
 ### Added
