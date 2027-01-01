@@ -115,7 +115,7 @@ STATIC_RULES: dict[str, dict[str, str]] = {
     },
     "full_sample_scaler": {
         "severity": "medium",
-        "description": "scikit-learn scaler fitted on an unsliced series learns statistics from future rows.",
+        "description": "scikit-learn scaler or imputer fitted on an unsliced series learns statistics from future rows.",
     },
     "plain_merge": {
         "severity": "medium",
@@ -836,8 +836,17 @@ def future_bar_rules(tree: ast.Module, snip) -> list[Finding]:
 # ----------------------------------------------------------------------------
 # scikit-learn scalers fitted on the whole history
 # ----------------------------------------------------------------------------
-SCALER_CLASSES = {"MinMaxScaler", "StandardScaler", "RobustScaler", "MaxAbsScaler", "QuantileTransformer",
-                  "PowerTransformer"}
+SCALER_CLASSES = {
+    "MinMaxScaler",
+    "StandardScaler",
+    "RobustScaler",
+    "MaxAbsScaler",
+    "QuantileTransformer",
+    "PowerTransformer",
+    "SimpleImputer",
+    "KNNImputer",
+    "IterativeImputer",
+}
 SCALE_FUNCS = {"minmax_scale", "scale", "robust_scale", "maxabs_scale", "quantile_transform", "power_transform"}
 
 
@@ -882,8 +891,8 @@ def _scaler_rules(tree: ast.AST, snip) -> list[Finding]:
             if is_scaler and first is not None and not _sliced(first):
                 out.append(_finding(
                     "full_sample_scaler", node.lineno, snip(node),
-                    f"A scikit-learn scaler .{name}() on the whole series learns its min/max/mean from "
-                    f"future rows too.",
+                    f"A scikit-learn scaler or imputer .{name}() on the whole series can learn "
+                    f"from future rows too.",
                     "Scale with a trailing window (e.g. (x - x.rolling(n).min()) / "
                     "(x.rolling(n).max() - x.rolling(n).min())), or fit only on a past training slice."))
         elif name in SCALE_FUNCS and first is not None and not _sliced(first) \
