@@ -79,7 +79,7 @@ STATIC_RULES: dict[str, dict[str, str]] = {
     },
     "interpolation": {
         "severity": "medium",
-        "description": ".interpolate() uses future valid values to fill gaps.",
+        "description": ".interpolate() can fill gaps using future values unless method='pad' or 'ffill'.",
     },
     "full_sample_statistic": {
         "severity": "medium",
@@ -378,11 +378,13 @@ def scan_code(code: str) -> list[Finding]:
                 f".{attr}() copies future values backwards in time.",
                 "Use .ffill() (or leave NaN) so row t only sees data up to t."))
         if attr in ("fillna", "reindex", "interpolate"):
-            m = _kw(node, "method")
-            if isinstance(m, ast.Constant) and str(m.value) in ("bfill", "backfill", "nearest"):
+            method = _const(_kw(node, "method") or (first if attr == "interpolate" else None))
+            if attr == "interpolate" and (method in ("pad", "ffill") or _in_report_or_window(node, parents)):
+                continue
+            if method in ("bfill", "backfill", "nearest"):
                 out.append(_finding(
                     "backward_fill", node.lineno, snip(node),
-                    f"{attr}(method='{m.value}') fills from the future.",
+                    f"{attr}(method='{method}') fills from the future.",
                     "Use method='ffill' or no filling."))
             if attr == "interpolate":
                 out.append(_finding(

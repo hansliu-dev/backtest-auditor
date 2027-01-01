@@ -9,6 +9,10 @@ All notable changes to this project are listed here. Versions follow [Semantic V
 - backtrader stand-in: `bt.indicators.ATR` (`AverageTrueRange`), Wilder-smoothed true range seeded
   with the mean of the first `period` true ranges (default 14). (#63)
 
+### Fixed
+- Skip `.interpolate()` warnings for explicit `pad` and `ffill` methods, reporting calls and
+  trailing-window callbacks. (#62)
+
 ## [0.7.0] - 2026-12-31
 
 ### Added
