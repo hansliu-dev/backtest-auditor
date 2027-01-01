@@ -5,13 +5,13 @@ All notable changes to this project are listed here. Versions follow [Semantic V
 ## [Unreleased]
 
 ### Added
-- `full_sample_scaler` now detects scikit-learn `SimpleImputer`, `KNNImputer`, and `IterativeImputer` fitted on unsliced data, while skipping explicitly sliced training windows. (#61)
+- `full_sample_scaler` now detects scikit-learn `SimpleImputer`, `KNNImputer`, and `IterativeImputer` fitted on unsliced data, while skipping explicitly sliced training windows. (#61, #66, thanks @Sidd-1507)
 - backtrader stand-in: `bt.indicators.ATR` (`AverageTrueRange`), Wilder-smoothed true range seeded
-  with the mean of the first `period` true ranges (default 14). (#63)
+  with the mean of the first `period` true ranges (default 14). (#63, #67, thanks @0xDemigod)
 
 ### Fixed
 - Skip `.interpolate()` warnings for explicit `pad` and `ffill` methods, reporting calls and
-  trailing-window callbacks. (#62)
+  trailing-window callbacks. (#62, #64, thanks @irakozemoise)
 
 ## [0.7.0] - 2026-12-31
 
