@@ -12,7 +12,7 @@
 | `two_sided_filter` | high | Two-sided / zero-phase filter (filtfilt, savgol_filter, hpfilter, bkfilter, seasonal_decompose) reads future rows. |
 | `survivor_universe` | high | dropna(axis=1) keeps only tickers with a complete history (survivorship bias). |
 | `absolute_position` | high | Absolute .iloc/.iat row index inside a freqtrade populate_* function reads a fixed candle. |
-| `interpolation` | medium | .interpolate() uses future valid values to fill gaps. |
+| `interpolation` | medium | .interpolate() can fill gaps using future values unless method='pad' or 'ffill'. |
 | `full_sample_statistic` | medium | Unwindowed .mean()/.std()/.min()/.max()/... over the time axis uses the whole sample. |
 | `time_axis_rank` | medium | DataFrame.rank() without axis=1 ranks down the time axis against future values. |
 | `time_axis_demean` | medium | X - X.mean() or X.sub(X.mean(), axis=1) normalises rows with a full-sample column statistic. |
@@ -21,7 +21,7 @@
 | `period_transform` | medium | groupby(&lt;period&gt;).transform(...) broadcasts full-period aggregates onto earlier rows. |
 | `reversed_time_window` | medium | Order-sensitive window or shift on a newest-first (reversed) time index reads the future. |
 | `pooled_quantile` | medium | pd.qcut() / .quantile() / .median() on a stacked panel pools breakpoints across all dates. |
-| `full_sample_scaler` | medium | scikit-learn scaler fitted on an unsliced series learns statistics from future rows. |
+| `full_sample_scaler` | medium | scikit-learn scaler or imputer fitted on an unsliced series learns statistics from future rows. |
 | `full_sample_zscore` | medium | scipy.stats.zscore() standardises every row with the mean and std of the whole sample. |
 | `plain_merge` | medium | Plain .merge() inside a freqtrade populate_* function may leak unclosed higher-timeframe candles. |
 | `future_label` | medium | Negative shift/pct_change/diff building a supervised label (safe only with walk-forward fitting). |

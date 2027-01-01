@@ -79,7 +79,7 @@ STATIC_RULES: dict[str, dict[str, str]] = {
     },
     "interpolation": {
         "severity": "medium",
-        "description": ".interpolate() uses future valid values to fill gaps.",
+        "description": ".interpolate() can fill gaps using future values unless method='pad' or 'ffill'.",
     },
     "full_sample_statistic": {
         "severity": "medium",
@@ -115,7 +115,7 @@ STATIC_RULES: dict[str, dict[str, str]] = {
     },
     "full_sample_scaler": {
         "severity": "medium",
-        "description": "scikit-learn scaler fitted on an unsliced series learns statistics from future rows.",
+        "description": "scikit-learn scaler or imputer fitted on an unsliced series learns statistics from future rows.",
     },
     "full_sample_zscore": {
         "severity": "medium",
@@ -382,11 +382,13 @@ def scan_code(code: str) -> list[Finding]:
                 f".{attr}() copies future values backwards in time.",
                 "Use .ffill() (or leave NaN) so row t only sees data up to t."))
         if attr in ("fillna", "reindex", "interpolate"):
-            m = _kw(node, "method")
-            if isinstance(m, ast.Constant) and str(m.value) in ("bfill", "backfill", "nearest"):
+            method = _const(_kw(node, "method") or (first if attr == "interpolate" else None))
+            if attr == "interpolate" and (method in ("pad", "ffill") or _in_report_or_window(node, parents)):
+                continue
+            if method in ("bfill", "backfill", "nearest"):
                 out.append(_finding(
                     "backward_fill", node.lineno, snip(node),
-                    f"{attr}(method='{m.value}') fills from the future.",
+                    f"{attr}(method='{method}') fills from the future.",
                     "Use method='ffill' or no filling."))
             if attr == "interpolate":
                 out.append(_finding(
@@ -841,8 +843,17 @@ def future_bar_rules(tree: ast.Module, snip) -> list[Finding]:
 # ----------------------------------------------------------------------------
 # scikit-learn scalers fitted on the whole history
 # ----------------------------------------------------------------------------
-SCALER_CLASSES = {"MinMaxScaler", "StandardScaler", "RobustScaler", "MaxAbsScaler", "QuantileTransformer",
-                  "PowerTransformer"}
+SCALER_CLASSES = {
+    "MinMaxScaler",
+    "StandardScaler",
+    "RobustScaler",
+    "MaxAbsScaler",
+    "QuantileTransformer",
+    "PowerTransformer",
+    "SimpleImputer",
+    "KNNImputer",
+    "IterativeImputer",
+}
 SCALE_FUNCS = {"minmax_scale", "scale", "robust_scale", "maxabs_scale", "quantile_transform", "power_transform"}
 
 
@@ -887,8 +898,8 @@ def _scaler_rules(tree: ast.AST, snip) -> list[Finding]:
             if is_scaler and first is not None and not _sliced(first):
                 out.append(_finding(
                     "full_sample_scaler", node.lineno, snip(node),
-                    f"A scikit-learn scaler .{name}() on the whole series learns its min/max/mean from "
-                    f"future rows too.",
+                    f"A scikit-learn scaler or imputer .{name}() on the whole series can learn "
+                    f"from future rows too.",
                     "Scale with a trailing window (e.g. (x - x.rolling(n).min()) / "
                     "(x.rolling(n).max() - x.rolling(n).min())), or fit only on a past training slice."))
         elif name in SCALE_FUNCS and first is not None and not _sliced(first) \

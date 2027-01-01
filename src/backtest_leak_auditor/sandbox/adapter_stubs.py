@@ -640,6 +640,22 @@ def _ind_rsi(data, *args, **kw):
     return Line(rsi, src.cur, mp)
 
 
+def _ind_atr(data, *args, **kw):
+    if not isinstance(data, DataFeed):
+        _unsupported("ATR requires high, low and close", "pass self.data")
+    p = _period(args, kw, 14)
+    _no_kw(kw, "ATR")
+    high, low, close = data.high.vals, data.low.vals, data.close.vals
+    prev_close = np.roll(close, 1)
+    prev_close[:1] = NAN
+    tr = np.maximum.reduce([high - low, np.abs(high - prev_close), np.abs(low - prev_close)])
+    mp = data.minperiod + p
+    seed_i = mp - 1
+    if seed_i < len(tr):
+        tr[seed_i] = np.mean(tr[seed_i - p + 1:seed_i + 1])
+    return Line(_seeded_ewm(tr, seed_i, 1.0 / p), data.cur, mp)
+
+
 def _wma_vals(s, p):
     vals = s.to_numpy(dtype=float)
     out = np.full(len(vals), NAN)
@@ -686,6 +702,7 @@ _INDICATORS = {
     "WeightedMovingAverage": _rolling("WeightedMovingAverage", _wma_vals, 30),
     "MovingAverageWeighted": _rolling("MovingAverageWeighted", _wma_vals, 30),
     "RSI": _ind_rsi, "RelativeStrengthIndex": _ind_rsi, "RSI_SMMA": _ind_rsi,
+    "ATR": _ind_atr, "AverageTrueRange": _ind_atr,
     "Highest": _rolling("Highest", lambda s, p: s.rolling(p).max().to_numpy(), 30),
     "MaxN": _rolling("MaxN", lambda s, p: s.rolling(p).max().to_numpy(), 30),
     "Lowest": _rolling("Lowest", lambda s, p: s.rolling(p).min().to_numpy(), 30),

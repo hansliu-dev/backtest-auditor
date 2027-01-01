@@ -143,6 +143,32 @@ SCALER_CASES = [
      "z = df.scale(close)"),
     ("from sklearn.preprocessing import RobustScaler\nr = RobustScaler()\nr.fit(X)",
      "model = LinearRegression()\nmodel.fit(X, y)"),
+    (
+        "from sklearn.impute import SimpleImputer\n"
+        "imp = SimpleImputer()\n"
+        "X_clean = imp.fit_transform(X)",
+        "from sklearn.impute import SimpleImputer\n"
+        "imp = SimpleImputer()\n"
+        "X_clean = imp.fit_transform(X[:100])"
+    ),
+    (
+        "from sklearn.impute import KNNImputer\n"
+        "imp = KNNImputer()\n"
+        "imp.fit(X)",
+        "from sklearn.impute import KNNImputer\n"
+        "imp = KNNImputer()\n"
+        "imp.fit(X.iloc[:100])"
+    ),
+    (
+        "from sklearn.experimental import enable_iterative_imputer\n"
+        "from sklearn.impute import IterativeImputer\n"
+        "imp = IterativeImputer()\n"
+        "imp.fit_transform(X)",
+        "from sklearn.experimental import enable_iterative_imputer\n"
+        "from sklearn.impute import IterativeImputer\n"
+        "imp = IterativeImputer()\n"
+        "imp.fit_transform(X[:100])"
+    ),
 ]
 
 
@@ -470,6 +496,31 @@ def test_two_sided_filters_are_high(code):
 ])
 def test_causal_filters_and_trailing_window_lambdas_not_flagged(code):
     assert "two_sided_filter" not in rules(code)
+
+
+@pytest.mark.parametrize("code", [
+    "signal = s.interpolate()",
+    "signal = s.interpolate(method='linear')",
+    "signal = s.interpolate('time')",
+    "signal = s.interpolate(method='spline', order=2)",
+    "signal = s.interpolate(method=chosen_method)",
+    "signal = s.interpolate().rolling(5).mean()",
+])
+def test_interpolation_can_use_future_values(code):
+    assert "interpolation" in rules(code)
+
+
+@pytest.mark.parametrize("code", [
+    "signal = s.interpolate(method='pad')",
+    "signal = s.interpolate(method='ffill')",
+    "signal = s.interpolate('ffill')",
+    "print(s.interpolate())",
+    "logger.info(s.interpolate(method='nearest'))",
+    "signal = s.rolling(5).apply(lambda w: w.interpolate().iloc[-1])",
+    "signal = s.expanding().apply(lambda w: w.interpolate(method='time').iloc[-1])",
+])
+def test_interpolation_skips_forward_fills_reports_and_trailing_windows(code):
+    assert not rules(code) & {"interpolation", "backward_fill"}
 
 
 @pytest.mark.parametrize("code", [

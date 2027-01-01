@@ -244,6 +244,84 @@ def test_backtrader_wma_does_not_look_ahead():
     assert np.allclose(before.vals[:31], after.vals[:31], equal_nan=True)
 
 
+def _atr_feed(high, low, close):
+    return stubs.DataFeed("A", pd.date_range("2024-01-01", periods=len(close)), close,
+                          high, low, close, np.ones(len(close)), stubs._Cursor())
+
+
+@pytest.mark.parametrize("name", ["ATR", "AverageTrueRange"])
+def test_backtrader_atr_hand_calculated_and_aliases(name):
+    high = [11., 15., 9., 10., 14., 13.]
+    low = [9., 13., 7., 5., 12., 11.]
+    close = [10., 14., 8., 8., 13., 12.]
+    ind = stubs._INDICATORS[name]
+
+    line = ind(_atr_feed(high, low, close), period=3)
+    assert line.minperiod == 4
+    np.testing.assert_allclose(line.vals, [np.nan, np.nan, np.nan, 17 / 3, 52 / 9, 122 / 27])
+
+    single = ind(_atr_feed(high, low, close), 1)
+    np.testing.assert_allclose(single.vals, [np.nan, 5., 7., 5., 6., 2.])
+    assert single.minperiod == 2
+
+    short = ind(_atr_feed(high[:3], low[:3], close[:3]), period=3)
+    assert np.isnan(short.vals).all()
+    assert short.minperiod == 4
+
+    default = ind(_atr_feed(high * 3, low * 3, close * 3))
+    assert default.minperiod == 15
+    assert np.isnan(default.vals[:14]).all()
+    assert np.isfinite(default.vals[14:]).all()
+    assert default.vals[14] == pytest.approx(68 / 14)
+
+    delayed = _atr_feed(high, low, close)
+    delayed.minperiod = 2
+    line = ind(delayed, period=3)
+    assert line.minperiod == 5
+    np.testing.assert_allclose(line.vals, [np.nan, np.nan, np.nan, np.nan, 6., 14 / 3])
+
+
+def test_backtrader_atr_unsupported_inputs():
+    ind = stubs._INDICATORS["ATR"]
+    feed = _atr_feed([11., 15.], [9., 13.], [10., 14.])
+    with pytest.raises(stubs.AdapterError, match="high, low and close"):
+        ind(feed.close)
+    with pytest.raises(stubs.AdapterError, match="movav"):
+        ind(feed, movav="SMA")
+    with pytest.raises(ValueError, match="period"):
+        ind(feed, period=0)
+
+
+def test_backtrader_atr_does_not_look_ahead():
+    rng = np.random.default_rng(7)
+    close = 100.0 + np.cumsum(rng.normal(0.0, 1.0, 60))
+    high, low = close + 2.0, close - 1.0
+    before = stubs._INDICATORS["ATR"](_atr_feed(high, low, close), period=10)
+    high[31:] *= 5.0
+    low[31:] *= 5.0
+    close[31:] *= 5.0
+    after = stubs._INDICATORS["ATR"](_atr_feed(high, low, close), period=10)
+    np.testing.assert_allclose(before.vals[:31], after.vals[:31])
+
+
+def test_backtrader_atr_clean_audit(small_panel):
+    body = ("class S(bt.Strategy):\n    def __init__(self):\n"
+            "        self.atr = bt.indicators.ATR(self.data, period=14)\n"
+            "        self.alias = bt.ind.AverageTrueRange(self.data)\n"
+            "        self.n = 0\n"
+            "    def next(self):\n"
+            "        if self.n == 0:\n            assert len(self) == 15\n"
+            "        self.n += 1\n"
+            "        assert self.atr[0] == self.alias[0]\n"
+            "        if self.data.high[0] - self.data.low[0] > self.atr[0]:\n"
+            "            self.order_target_size(target=1)\n"
+            "        else:\n            self.order_target_size(target=0)\n")
+    a = adapt(BT_HEAD + body)
+    rep = run_audit(small_panel, SandboxExecutor(a.code), a.code, pbo=False)
+    assert rep.clean, [x.to_dict() for x in rep.tests if x.blocking]
+    assert _by_name(rep)["future_perturbation"].passed
+
+
 def test_backtrader_notify_order_and_position(small_panel):
     body = ("class S(bt.Strategy):\n    def __init__(self):\n        self.order = None\n        self.fills = 0\n"
             "    def notify_order(self, order):\n        if order.status in [order.Completed]:\n"
