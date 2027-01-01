@@ -143,6 +143,32 @@ SCALER_CASES = [
      "z = df.scale(close)"),
     ("from sklearn.preprocessing import RobustScaler\nr = RobustScaler()\nr.fit(X)",
      "model = LinearRegression()\nmodel.fit(X, y)"),
+    (
+        "from sklearn.impute import SimpleImputer\n"
+        "imp = SimpleImputer()\n"
+        "X_clean = imp.fit_transform(X)",
+        "from sklearn.impute import SimpleImputer\n"
+        "imp = SimpleImputer()\n"
+        "X_clean = imp.fit_transform(X[:100])"
+    ),
+    (
+        "from sklearn.impute import KNNImputer\n"
+        "imp = KNNImputer()\n"
+        "imp.fit(X)",
+        "from sklearn.impute import KNNImputer\n"
+        "imp = KNNImputer()\n"
+        "imp.fit(X.iloc[:100])"
+    ),
+    (
+        "from sklearn.experimental import enable_iterative_imputer\n"
+        "from sklearn.impute import IterativeImputer\n"
+        "imp = IterativeImputer()\n"
+        "imp.fit_transform(X)",
+        "from sklearn.experimental import enable_iterative_imputer\n"
+        "from sklearn.impute import IterativeImputer\n"
+        "imp = IterativeImputer()\n"
+        "imp.fit_transform(X[:100])"
+    ),
 ]
 
 
